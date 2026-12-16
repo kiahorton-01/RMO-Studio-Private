@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>RMO Studio</title><style>
+*{box-sizing:border-box}body{margin:0;color:#211c39;background:#f5f3fb;font:15px/1.6 Arial,sans-serif}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:white;padding:12px 22px;border-bottom:1px solid #e5dfee}header strong{font-size:18px}header div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,.button{border:1px solid #ded6eb;border-radius:8px;padding:9px 13px;background:white;color:#5630a0;cursor:pointer;font:600 13px Arial,sans-serif}button.primary{background:#6b36bc;color:white;border-color:#6b36bc}main{max-width:780px;margin:10vh auto;padding:32px}h1{font-size:clamp(32px,5vw,55px);line-height:1.05;letter-spacing:-1.6px;margin:10px 0 18px}.panel{background:white;border:1px solid #e5dfee;border-radius:20px;overflow:hidden;padding:32px}.panel:before{content:"";display:block;height:5px;background:linear-gradient(90deg,#ffb800,#e72d89,#7d36c9,#1968da,#00aecb);margin:-32px -32px 24px}.eyebrow{font-size:11px;letter-spacing:1.8px;color:#7833b3;font-weight:bold}p{color:#625b74}#status{font-size:12px;color:#655e75}#frame{border:0;width:100%;flex:1;min-height:0;display:block}body.active{height:100dvh;display:flex;flex-direction:column}body.active main{display:none}[hidden]{display:none!important}a{color:#6334b3}button:focus-visible{outline:2px solid #6634c4;outline-offset:3px}@media(max-width:600px){main{margin:4vh auto;padding:16px}.panel{padding:24px}.panel:before{margin:-24px -24px 20px}}
+</style></head><body><header><strong>RMO Studio</strong><div><span id="status" role="status">Browser workspace</span><button id="openTop">Open workspace file</button><button id="forget" hidden>Clear this browser</button></div></header>
+<main><div class="panel"><div class="eyebrow">EXPERIENCE DISCOVERY</div><h1>Your working space.</h1><p>Open your existing RMO Studio HTML file to load its research, calendar, strategy and publishing tools on this device. The website itself is public; the file and your edits stay in this browser's storage. This is not an authenticated private website.</p><button class="primary" id="open">Open RMO Studio HTML</button><p>Use your complete workspace file, not a shared meeting brief. If you have prior saved edits, restore your JSON backup from inside Studio after opening it.</p><p><small>Use a trusted device. Browser storage is not encrypted, can be cleared, and is not synchronized between devices. Keep backups.</small></p></div></main>
+<input id="file" type="file" accept=".html,text/html" hidden><iframe id="frame" title="RMO Studio working workspace" sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-modals" hidden></iframe>
+<script>
+'use strict';
+const fileKey='rmo-launcher-html-v1',stateKey='rmo-launcher-state-v1',frame=document.getElementById('frame'),file=document.getElementById('file'),status=document.getElementById('status'),forget=document.getElementById('forget');
+const token=crypto.randomUUID();
+function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function save(k,v){try{localStorage.setItem(k,v);return true}catch(e){status.textContent='Browser storage unavailable; download backups';return false}}
+function valid(s){return /<script[^>]*id=["']seed["']/i.test(s)&&s.includes('rmo-studio-v3')&&s.includes('RMO Studio')&&/<head\b[^>]*>/i.test(s)}
+function show(s){
+ if(!valid(s)){status.textContent='Choose the original RMO Studio HTML file';return}
+ let initial={};try{initial=JSON.parse(get(stateKey)||'{}')}catch(e){}
+ const init=JSON.stringify(initial).replace(/</g,'\\u003c');
+ const shim='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'"><script>('+function(data,t){
+   const send=()=>parent.postMessage({type:'rmo-browser-state',token:t,data},'*');
+   const storage={getItem(k){return Object.prototype.hasOwnProperty.call(data,k)?data[k]:null},setItem(k,v){data[k]=String(v);send()},removeItem(k){delete data[k];send()},clear(){Object.keys(data).forEach(k=>delete data[k]);send()},key(i){return Object.keys(data)[i]??null},get length(){return Object.keys(data).length}};
+   Object.defineProperty(window,'localStorage',{configurable:true,get:()=>storage});
+ }.toString()+')('+init+','+JSON.stringify(token)+');<\/script>';
+ frame.srcdoc=s.replace(/<head\b[^>]*>/i,m=>m+shim);
+ frame.hidden=false;forget.hidden=false;document.body.classList.add('active');status.textContent='Workspace loaded on this browser';
+}
+window.addEventListener('message',e=>{if(e.source!==frame.contentWindow||e.data?.type!=='rmo-browser-state'||e.data.token!==token)return;try{const d=e.data.data;if(!d||typeof d!=='object'||Array.isArray(d)||Object.values(d).some(v=>typeof v!=='string'))return;if(save(stateKey,JSON.stringify(d)))status.textContent='Changes saved in this browser'}catch(e){status.textContent='Save unavailable; download a backup'}});
+document.getElementById('open').onclick=document.getElementById('openTop').onclick=()=>file.click();
+file.onchange=async()=>{const f=file.files[0];if(!f)return;try{const s=await f.text();if(!valid(s)){status.textContent='Choose the original RMO Studio HTML file';return}const saved=save(fileKey,s);show(s);if(!saved)status.textContent='Workspace loaded; browser could not remember file'}catch(e){status.textContent='Could not open file'}finally{file.value=''}};
+forget.onclick=()=>{if(!confirm('Clear the loaded workspace and saved edits from this browser? Download a backup first.'))return;localStorage.removeItem(fileKey);localStorage.removeItem(stateKey);frame.srcdoc='';frame.hidden=true;forget.hidden=true;document.body.classList.remove('active');status.textContent='Browser workspace cleared'};
+const previous=get(fileKey);if(previous)show(previous);
+</script></body></html>
